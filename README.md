@@ -113,40 +113,95 @@ The system provides real-time operational monitoring through interactive dashboa
 # Project Structure
 
 ```
-├── docker-compose.yml
-│   └── Deploy the entire data platform using containers
+Real_Time_Lakehouse_Pipeline_For_Cold_Chain_Anomaly_Detection
+│
+├── 1_Image_arch/
+│   └── Architecture diagrams and dashboard screenshots
+│
+├── clickhouse-config/
+│   └── Configuration files for ClickHouse integration
 │
 ├── data-generator/
 │   └── IoT sensor data simulation (Mean-Reverting process)
 │
 ├── data-metadata/
-│   └── Initialization scripts for iot_context_db (PostgreSQL)
+│   └── Scripts to initialize IoT context metadata in PostgreSQL
 │
-├── flink-jobs/
-│   └── Flink streaming jobs (Ingestion, Enrichment, Detection)
-│
-├── spark-jobs/
-│   └── ETL jobs implementing Medallion layers (Bronze → Silver → Gold)
+├── flink_env/
+│   └── Python environment for PyFlink runtime (hind)
 │
 ├── flink-jars/
-│   └── Connector libraries (Kafka, Iceberg, S3, PostgreSQL)
+│   └── Flink connector dependencies (Kafka, Iceberg, S3, PostgreSQL) (hind)
 │
-├── spark-jars/
-│   └── Spark dependencies (Iceberg, Deequ)
+├── flink-jobs/
+│   └── Flink streaming jobs
+│
+├── gen-custom-telemetry/
+│   └── Custom telemetry generator for testing data streams (blank)
 │
 ├── hive-config/
-│   └── core-site.xml and hive-site.xml configuration
+│   └── Hive Metastore configuration files (hind)
+│
+├── hive-jars/
+│   └── Hive connector and dependency libraries (hind)
+│
+├── monitoring/
+│   └── Monitoring stack configuration (Prometheus, Grafana dashboards)
+│
+├── orchestrator/
+│   └── Dagster pipeline orchestration and asset lineage definitions
+│
+├── postgres-init/
+│   └── Initialization scripts for PostgreSQL databases
+│
+├── spark_env/
+│   └── Python environment for Spark runtime (hind)
+│
+├── spark-config/
+│   └── Spark configuration files (hind)
+│
+├── spark-jars/
+│   └── Spark dependency libraries (Iceberg, Deequ) (hind)
+│
+├── spark-jobs/
+│   └── Batch ETL jobs implementing Medallion architecture
 │
 ├── trino-config/
-│   └── Catalog configuration for ClickHouse, Iceberg, and Kafka
+│   └── Trino catalog configuration (Iceberg, Kafka, ClickHouse) (hind)
 │
-├── 1_Image_arch/
-│   └── Architecture diagrams and dashboard screenshots
+├── .env
+│   └── Environment variables used by Docker services (hind)
 │
-└── *.Dockerfile
-    └── Custom container images for Flink, Hive, Spark
+├── .gitignore
+│   └── Git ignore rules for environments, jars, and temporary files
+│
+├── clickhouse_sql.sql
+│   └── ClickHouse table definitions for real-time analytics
+│
+├── docker-compose.yml
+│   └── Container orchestration for the entire data platform
+│
+├── flink.Dockerfile
+│   └── Custom Docker image for Apache Flink runtime
+│
+├── health_check_kafka.py
+│   └── Kafka health check script
+│
+├── hive-entrypoint.sh
+│   └── Hive container startup script
+│
+├── hive.Dockerfile
+│   └── Custom Docker image for Hive Metastore
+│
+├── spark.Dockerfile
+│   └── Custom Docker image for Apache Spark runtime
+│
+├── run_guide.txt
+│   └── Instructions for running the platform locally
+│
+└── README.md
+    └── Project documentation
 ```
-
 ---
 
 # Data Flow
