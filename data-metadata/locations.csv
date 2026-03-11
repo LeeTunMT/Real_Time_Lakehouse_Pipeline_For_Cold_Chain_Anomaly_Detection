@@ -1,0 +1,11 @@
+location_id,name,description,location_geojson
+1,Ben Nghe Ward,District 1. Administrative and economic center.,"{""type"": ""Point"", ""coordinates"": ""[placeholder]""}"
+2,Ben Thanh Ward,"District 1. Ben Thanh Market area, tourist center.","{""type"": ""Point"", ""coordinates"": ""[placeholder]""}"
+3,Da Kao Ward,District 1. Residential and office area.,"{""type"": ""Point"", ""coordinates"": ""[placeholder]""}"
+4,Thao Dien Ward,"Thu Duc City. High-end residential area, many small cold stores.","{""type"": ""Point"", ""coordinates"": ""[placeholder]""}"
+5,An Phu Ward,Thu Duc City. Residential and commercial area.,"{""type"": ""Point"", ""coordinates"": ""[placeholder]""}"
+6,Linh Trung Ward,Thu Duc City. Linh Trung Export Processing Zone.,"{""type"": ""Point"", ""coordinates"": ""[placeholder]""}"
+7,Tan Thuan Dong Ward,District 7. Tan Thuan Export Processing Zone.,"{""type"": ""Point"", ""coordinates"": ""[placeholder]""}"
+8,Ward 15,"Tan Binh District. Area near the airport, logistics hub.","{""type"": ""Point"", ""coordinates"": ""[placeholder]""}"
+9,Ward 12,"District 10. Central, densely populated area.","{""type"": ""Point"", ""coordinates"": ""[placeholder]""}"
+10,Hiep Thanh Ward,District 12. Warehouse and industrial area.,"{""type"": ""Point"", ""coordinates"": ""[placeholder]""}"

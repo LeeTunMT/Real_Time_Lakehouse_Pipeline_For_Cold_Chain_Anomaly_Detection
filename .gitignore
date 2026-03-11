@@ -1,0 +1,25 @@
+# python env
+venv/
+.env
+spark_env/
+flink_env/
+
+# jars
+*.jar
+
+# hive, spark & flink libs
+spark-jars/
+flink-jars/
+hive-jars/
+
+# config 
+spark-config/
+hive-config/
+trino-config/
+
+# cache
+__pycache__/
+*.pyc
+
+# mac
+.DS_Store

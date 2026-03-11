@@ -1,0 +1,4 @@
+location_id,name,description,location_geojson
+11,Location_A_CCL_Vehicle,Location of A_CCL_Vehicle,"{""type"": ""Point"", ""coordinates"": [106.7, 10.8]}"
+12,Location_D_CCL_Vehicle,Location of D_CCL_Vehicle,"{""type"": ""Point"", ""coordinates"": [106.7, 10.8]}"
+13,Location_F_CCL_Vehicle,Location of F_CCL_Vehicle,"{""type"": ""Point"", ""coordinates"": [106.7, 10.8]}"

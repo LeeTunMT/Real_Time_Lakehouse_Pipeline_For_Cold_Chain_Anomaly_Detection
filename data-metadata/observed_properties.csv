@@ -1,0 +1,9 @@
+property_id,name,description,definition_uri
+1,Temperature,The temperature of the substance or environment.,http://www.qudt.org/qudt/owl/1.0.0/unit/Instances.html#DegreeCelsius
+2,Humidity,The relative humidity of the air.,http://www.qudt.org/qudt/owl/1.0.0/unit/Instances.html#Percent
+3,Pressure,Atmospheric pressure or internal container pressure.,http://www.qudt.org/qudt/owl/1.0.0/unit/Instances.html#HectoPascal
+4,CO2,Concentration of Carbon Dioxide gas.,http://www.qudt.org/qudt/owl/1.0.0/unit/Instances.html#PartsPerMillion
+5,O2,Concentration of Oxygen gas.,http://www.qudt.org/qudt/owl/1.0.0/unit/Instances.html#Percent
+6,Ethylene,"Concentration of Ethylene gas, affecting fruit ripening.",http://www.qudt.org/qudt/owl/1.0.0/unit/Instances.html#PartsPerBillion
+7,Door State,The open or closed state of the cold storage door.,urn:my:defs:door_state
+8,Power State,The ON or OFF state of the power source/battery.,urn:my:defs:power_state

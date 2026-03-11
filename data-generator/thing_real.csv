@@ -1,0 +1,4 @@
+thing_id,name,description,fk_location_id,properties_json
+401,A_CCL_Vehicle,Vehicle carrying fruits,11,"{""cargo_type"": ""A"", ""platform"": ""CCL_Vehicle""}"
+402,D_CCL_Vehicle,Vehicle carrying eggs and meat,12,"{""cargo_type"": ""D"", ""platform"": ""CCL_Vehicle""}"
+403,F_CCL_Vehicle,Vehicle carrying sea foods,13,"{""cargo_type"": ""F"", ""platform"": ""CCL_Vehicle""}"

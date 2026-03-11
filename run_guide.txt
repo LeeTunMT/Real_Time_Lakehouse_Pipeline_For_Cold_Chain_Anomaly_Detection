@@ -1,0 +1,57 @@
+# just run first time
+Docker compose up -d –build
+
+cd data-metadata
+python3 push_metadata.py 
+cd - 
+python3 flink-jobs/config/sync_context_to_redis.py
+
+docker exec -it flink-jobmanager flink run -d -py /opt/flink/jobs/jobs/job1_ingest_raw.py
+
+docker exec -it flink-jobmanager flink run -d -py /opt/flink/jobs/jobs/job2_detection.py
+
+docker exec -it flink-jobmanager flink run -d -py /opt/flink/jobs/jobs/job3_ingest_alert.py
+
+python3 data-generator/gen_v2.py
+
+
+# setup and use superset:
++ Clink symbol '+' on the right up of web ui and choose "Connect database"
++ choose "ClickHouse Connect (Superset)" 
++ setup: HOST: clickhouse | PORT: 8123 | Database name: default | Username: default | Password:  | 
++ Then clink symbol '+' on the right up of web ui again, now choose "create dataset"
+
+==================================================
+
+Spark: 
+
+docker exec -it spark-master /opt/spark/bin/spark-submit /opt/spark/jobs/job1_transformation.py
+
+docker exec -it spark-master /opt/spark/bin/spark-submit /opt/spark/jobs/job2_ba.py
+
+setup and use superset:
++ Clink symbol '+' on the right up of web ui and choose "Connect database"
++ fill SQLAlchemy URI: trino://admin@trino:8080/iceberg
++ Then clink symbol '+' on the right up of web ui again, now choose "create dataset"
+
+
+==================================================
+
+Grafana:
+
++ access http://localhost:3001 (User/Pass: admin/admin)
++ Connections -> Data Sources -> Add data source -> choose Prometheus
++ fill Prometheus server URL: http://prometheus:9090 then save&test
+
+
+================================================== ==================================================
+CREATE DOCKER CONTAINER:
+docker run --name pg_dbeaver -p 5439:5432 -e POSTGRES_PASSWORD=your_password -d postgres:latest
+Which: 
+--name pg_dbeaver: Names your container for easy reference.
+-p 5439:5432: Maps the container's port 5432 to my host's port 5439.
+-e POSTGRES_PASSWORD=your_password: Sets the password for the default postgres user.
+-d postgres:latest: Uses the latest official PostgreSQL image from Docker Hub.
+EX: 
+docker run --name pg_dbeaver -p 5439:5432 -e POSTGRES_PASSWORD=ltmt270304 -d postgres:latest
+

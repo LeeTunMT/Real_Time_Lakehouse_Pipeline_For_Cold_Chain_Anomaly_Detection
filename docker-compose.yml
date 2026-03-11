@@ -1,0 +1,637 @@
+services:
+
+  # --- KAFKA CLUSTER (KRaft Mode) ---
+  kafka-controller:
+    image: ${KAFKA_IMAGE}
+    container_name: kafka-controller
+    networks:
+      - pipelinenet
+    volumes:
+      - kafka_controller_data:/var/lib/kafka/data
+    environment:
+      KAFKA_PROCESS_ROLES: 'controller'
+      KAFKA_NODE_ID: 1
+      KAFKA_CONTROLLER_QUORUM_VOTERS: '1@kafka-controller:9093'
+      KAFKA_LISTENERS: 'CONTROLLER://0.0.0.0:9093'
+      KAFKA_CONTROLLER_LISTENER_NAMES: 'CONTROLLER'
+      CLUSTER_ID: '${KAFKA_CLUSTER_ID}'
+      KAFKA_HEAP_OPTS: "-Xmx256M -Xms256M"
+    healthcheck:
+
+      test: ["CMD-SHELL", "nc -z localhost 9093 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  broker-1:
+    image: ${KAFKA_IMAGE}
+    container_name: broker-1
+    depends_on:
+      kafka-controller:
+        condition: service_healthy
+    networks:
+      - pipelinenet
+    volumes: 
+      - kafka_broker_1_data:/var/lib/kafka/data
+    ports:
+      - "9094:9094"
+    environment:
+      KAFKA_NODE_ID: 2
+      KAFKA_PROCESS_ROLES: 'broker'
+      KAFKA_CONTROLLER_QUORUM_VOTERS: '1@kafka-controller:9093'
+      KAFKA_LISTENERS: 'INTERNAL://broker-1:9092,EXTERNAL://0.0.0.0:9094'
+      KAFKA_ADVERTISED_LISTENERS: 'INTERNAL://broker-1:9092,EXTERNAL://localhost:9094'
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: 'INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT'
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      CLUSTER_ID: '${KAFKA_CLUSTER_ID}'
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_HEAP_OPTS: "${KAFKA_HEAP_OPTS}"
+
+  broker-2:
+    image: ${KAFKA_IMAGE}
+    container_name: broker-2
+    depends_on:
+      kafka-controller:
+        condition: service_healthy
+    networks:
+      - pipelinenet
+    volumes:
+      - kafka_broker_2_data:/var/lib/kafka/data
+    ports:
+      - "9095:9095"
+    environment:
+      KAFKA_NODE_ID: 3
+      KAFKA_PROCESS_ROLES: 'broker'
+      KAFKA_CONTROLLER_QUORUM_VOTERS: '1@kafka-controller:9093'
+      KAFKA_LISTENERS: 'INTERNAL://broker-2:9092,EXTERNAL://0.0.0.0:9095'
+      KAFKA_ADVERTISED_LISTENERS: 'INTERNAL://broker-2:9092,EXTERNAL://localhost:9095'
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: 'INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT'
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: 'CONTROLLER'
+      CLUSTER_ID: '${KAFKA_CLUSTER_ID}'
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_HEAP_OPTS: "${KAFKA_HEAP_OPTS}"
+
+  broker-3:
+    image: ${KAFKA_IMAGE}
+    container_name: broker-3
+    depends_on:
+      kafka-controller:
+        condition: service_healthy
+    networks:
+      - pipelinenet
+    volumes:
+      - kafka_broker_3_data:/var/lib/kafka/data
+    ports:
+      - "9096:9096"
+    environment:
+      KAFKA_NODE_ID: 4
+      KAFKA_PROCESS_ROLES: 'broker'
+      KAFKA_CONTROLLER_QUORUM_VOTERS: '1@kafka-controller:9093'
+      KAFKA_LISTENERS: 'INTERNAL://broker-3:9092,EXTERNAL://0.0.0.0:9096'
+      KAFKA_ADVERTISED_LISTENERS: 'INTERNAL://broker-3:9092,EXTERNAL://localhost:9096'
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: 'INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT'
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: 'CONTROLLER'
+      CLUSTER_ID: '${KAFKA_CLUSTER_ID}'
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_HEAP_OPTS: "${KAFKA_HEAP_OPTS}"
+
+  init-kafka:
+    image: ${KAFKA_IMAGE}
+    container_name: init-kafka
+    depends_on:
+      broker-1:
+        condition: service_started
+      broker-2:
+        condition: service_started
+      broker-3:
+        condition: service_started
+    networks:
+      - pipelinenet
+    entrypoint: [ '/bin/sh', '-c' ]
+    command: >-
+      "
+      echo -e 'Creating Kafka Topics...';
+      kafka-topics --bootstrap-server broker-1:9092 --create --if-not-exists --topic sensor_raw --partitions 6 --replication-factor 3 --config min.insync.replicas=2 --config retention.ms=86400000;
+      kafka-topics --bootstrap-server broker-1:9092 --create --if-not-exists --topic sensor_enriched --partitions 6 --replication-factor 3 --config min.insync.replicas=2 --config retention.ms=86400000;
+      kafka-topics --bootstrap-server broker-1:9092 --create --if-not-exists --topic sensor_alerts --partitions 1 --replication-factor 3 --config min.insync.replicas=2 --config retention.ms=86400000;
+      echo -e 'Kafka Init Complete.';
+      "
+
+  kafka-ui:
+    image: ${KAFKA_UI_IMAGE}
+    container_name: kafka-ui
+    ports:
+      - "8080:8080"
+    networks:
+      - pipelinenet
+    environment:
+      KAFKA_CLUSTERS_0_NAME: enterprise-kraft-cluster
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: broker-1:9092,broker-2:9092,broker-3:9092
+
+  # --- STORAGE & METADATA ---
+  minio:
+    image: ${MINIO_IMAGE}
+    container_name: minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER}
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD}
+      - MINIO_BROWSER=on
+      - MINIO_PROMETHEUS_AUTH_TYPE=public
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - pipelinenet
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  createbuckets:
+    image: ${MINIO_MC_IMAGE}
+    container_name: createbuckets
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: |
+      /bin/sh -c "
+      echo 'Waiting MinIO...';
+      until mc alias set myminio ${MINIO_ENDPOINT} ${MINIO_ROOT_USER} ${MINIO_ROOT_PASSWORD}; do
+        echo '...waiting for MinIO...';
+        sleep 1;
+      done;
+      mc mb --ignore-existing myminio/${BUCKET_NAME};
+      touch /tmp/init_file
+      mc cp /tmp/init_file myminio/${BUCKET_NAME}/spark-events/
+      mc cp /tmp/init_file myminio/${BUCKET_NAME}/warehouse/
+      echo '*** Bucket setup complete ***';
+      exit 0;
+      "
+    networks:
+      - pipelinenet
+
+  postgres:
+    image: ${POSTGRES_IMAGE}
+    container_name: postgres
+    restart: unless-stopped 
+    environment:
+      - POSTGRES_USER=${LAKEHOUSE_DB_USER}
+      - POSTGRES_PASSWORD=${LAKEHOUSE_DB_PASSWORD}
+      - POSTGRES_DB=${LAKEHOUSE_DB_NAME} 
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d
+    networks:
+      - pipelinenet
+    healthcheck:
+      test: ["CMD-SHELL", "psql -U ${LAKEHOUSE_DB_USER} -d ${LAKEHOUSE_DB_NAME} -c 'SELECT 1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  iot-context:
+    image: ${POSTGRES_IMAGE}
+    container_name: iot-context
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=${IOT_DB_USER}
+      - POSTGRES_PASSWORD=${IOT_DB_PASSWORD}
+      - POSTGRES_DB=${IOT_DB_NAME}
+    ports:
+      - "5434:5432"
+    volumes:
+      - iot_context_data:/var/lib/postgresql/data
+    networks:
+      - pipelinenet
+
+  hive-metastore:
+    build:
+      context: .
+      dockerfile: hive.Dockerfile
+    image: ${HIVE_METASTORE_IMAGE}
+    platform: linux/amd64
+    container_name: hive-metastore
+    restart: unless-stopped
+    ports:
+      - "${HIVE_THRIFT_PORT}:${HIVE_THRIFT_PORT}"
+    networks:
+      - pipelinenet
+    depends_on:
+      postgres: 
+        condition: service_healthy 
+      minio:
+        condition: service_healthy 
+    environment: 
+      - METASTORE_DB_TYPE=postgres
+      - SERVICE_NAME=metastore
+      # Note: Passwords inside hive-site.xml are usually managed via file mounting or specific env injection 
+      # depending on my entrypoint script.
+    entrypoint: ["/opt/hive/entrypoint.sh"]
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/${HIVE_THRIFT_PORT}'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # --- ANALYTICS ---
+  clickhouse:
+    image: ${CLICKHOUSE_IMAGE}
+    container_name: clickhouse
+    restart: unless-stopped
+    ports:
+      - "${CLICKHOUSE_HTTP_PORT}:8123"
+      - "${CLICKHOUSE_NATIVE_PORT}:9000"
+    networks:
+      - pipelinenet
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - ./clickhouse-config/users.xml:/etc/clickhouse-server/users.d/users.xml:ro 
+      - ./clickhouse-config/init-db:/docker-entrypoint-initdb.d
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    depends_on:
+      init-kafka: 
+        condition: service_completed_successfully
+
+  trino:
+    image: ${TRINO_IMAGE}
+    container_name: trino
+    ports:
+      - "${TRINO_PORT}:8080"
+    networks:
+      - pipelinenet
+    volumes:
+      - ./trino-config/catalog:/etc/trino/catalog
+      - ./trino-config/config.properties:/etc/trino/config.properties
+      - ./trino-config/jvm.config:/etc/trino/jvm.config
+    depends_on:
+      - hive-metastore
+      - clickhouse
+      - minio
+
+  # --- SUPERSET ---
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+    networks:
+      - pipelinenet
+
+  superset-db:
+    image: ${POSTGRES_IMAGE}
+    container_name: superset-db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=${SUPERSET_DB_USER}
+      - POSTGRES_PASSWORD=${SUPERSET_DB_PASSWORD}
+      - POSTGRES_DB=${SUPERSET_DB_NAME}
+    volumes:
+      - superset_db_data:/var/lib/postgresql/data
+    networks:
+      - pipelinenet
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${SUPERSET_DB_USER} -d ${SUPERSET_DB_NAME}"]
+      interval: 5s
+      retries: 5
+      timeout: 3s
+
+  superset-init:
+    image: ${SUPERSET_IMAGE}
+    container_name: superset-init
+    depends_on:
+      superset-db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - pipelinenet
+    volumes:
+      - superset_home:/app/superset_home
+    environment:
+      - SUPERSET_HOME=/app/superset_home
+      - SUPERSET_SECRET_KEY=${SUPERSET_SECRET_KEY}
+      - SQLALCHEMY_DATABASE_URI=postgresql://${SUPERSET_DB_USER}:${SUPERSET_DB_PASSWORD}@superset-db:5432/${SUPERSET_DB_NAME}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    command: >
+      /bin/sh -c "
+      superset db upgrade &&
+      superset fab create-admin --username admin --firstname Thanh --lastname Le --email Leetun@mthanh.com --password admin123 &&
+      superset init
+      "
+
+  superset:
+    image: ${SUPERSET_IMAGE}
+    container_name: superset
+    restart: unless-stopped
+    ports:
+      - "${SUPERSET_PORT}:8088"
+    networks:
+      - pipelinenet
+    depends_on:
+      superset-db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    volumes:
+      - superset_home:/app/superset_home
+    environment:
+      - SUPERSET_HOME=/app/superset_home
+      - SUPERSET_SECRET_KEY=${SUPERSET_SECRET_KEY}
+      - SQLALCHEMY_DATABASE_URI=postgresql://${SUPERSET_DB_USER}:${SUPERSET_DB_PASSWORD}@superset-db:5432/${SUPERSET_DB_NAME}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - SUPERSET_LOAD_EXAMPLES=no
+    command: >
+      /bin/sh -c "
+      pip install clickhouse-connect trino &&
+      /usr/bin/run-server.sh
+      "
+
+  # --- COMPUTE ENGINES (Flink & Spark) ---
+  flink-jobmanager:
+    image: ${FLINK_IMAGE}
+    build:
+      context: .
+      dockerfile: flink.Dockerfile
+    container_name: flink-jobmanager
+    restart: unless-stopped
+    command: jobmanager
+    ports:
+      - "8082:8081"
+    environment:
+      - HADOOP_CONF_DIR=/etc/hadoop/conf
+      - PYTHONPATH=/opt/flink/jobs
+      - |
+        FLINK_PROPERTIES=
+        jobmanager.rpc.address: flink-jobmanager
+        rest.bind-address: 0.0.0.0
+        jobmanager.bind-host: 0.0.0.0
+        taskmanager.numberOfTaskSlots: ${FLINK_TASK_SLOTS}
+        classloader.check-leaked-classloader: false
+        classloader.resolve-order: child-first
+        fs.s3a.access.key: ${MINIO_ROOT_USER}
+        fs.s3a.secret.key: ${MINIO_ROOT_PASSWORD}
+        s3.endpoint: ${MINIO_ENDPOINT}
+        s3.path.style.access: true
+        s3.access-key: ${MINIO_ROOT_USER}
+        s3.secret-key: ${MINIO_ROOT_PASSWORD}
+        s3.ssl.enabled: false
+        python.client.executable: /usr/local/bin/python3
+        python.executable: /usr/local/bin/python3
+
+        metrics.reporter.prom.factory.class: org.apache.flink.metrics.prometheus.PrometheusReporterFactory
+        metrics.reporter.prom.port: 9249
+        metrics.reporter.prom.bindAddress: 0.0.0.0
+
+    volumes:
+      - ./flink-jobs:/opt/flink/jobs
+      - ./hive-config/core-site.xml:/etc/hadoop/conf/core-site.xml
+      - ./hive-config/hive-site.xml:/etc/hadoop/conf/hive-site.xml
+    depends_on:
+      minio:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      hive-metastore:
+        condition: service_healthy
+    networks:
+      - pipelinenet
+
+  flink-taskmanager:
+    image: ${FLINK_IMAGE}
+    build:
+      context: .
+      dockerfile: flink.Dockerfile
+    container_name: flink-taskmanager
+    restart: unless-stopped
+    command: taskmanager
+    environment:
+      - PYTHONPATH=/opt/flink/jobs
+      - HADOOP_CONF_DIR=/etc/hadoop/conf
+      - |
+        FLINK_PROPERTIES=
+        jobmanager.rpc.address: flink-jobmanager
+        rest.bind-address: 0.0.0.0
+        jobmanager.bind-host: 0.0.0.0
+        taskmanager.numberOfTaskSlots: ${FLINK_TASK_SLOTS}
+        classloader.check-leaked-classloader: false
+        classloader.resolve-order: child-first
+        fs.s3a.access.key: ${MINIO_ROOT_USER}
+        fs.s3a.secret.key: ${MINIO_ROOT_PASSWORD}
+        s3.endpoint: ${MINIO_ENDPOINT}
+        s3.path.style.access: true
+        s3.access-key: ${MINIO_ROOT_USER}
+        s3.secret-key: ${MINIO_ROOT_PASSWORD}
+        s3.ssl.enabled: false
+        python.client.executable: /usr/local/bin/python3
+        python.executable: /usr/local/bin/python3
+
+        metrics.reporter.prom.factory.class: org.apache.flink.metrics.prometheus.PrometheusReporterFactory
+        metrics.reporter.prom.port: 9249
+        metrics.reporter.prom.bindAddress: 0.0.0.0
+    volumes:
+      - ./flink-jobs:/opt/flink/jobs
+      - ./hive-config/core-site.xml:/etc/hadoop/conf/core-site.xml
+      - ./hive-config/hive-site.xml:/etc/hadoop/conf/hive-site.xml
+    depends_on:
+      - flink-jobmanager
+    networks:
+      - pipelinenet
+
+  spark-master:
+    image: ${SPARK_IMAGE}
+    build:
+      context: .
+      dockerfile: spark.Dockerfile
+    container_name: spark-master
+    hostname: spark-master
+    ports:
+      - "${SPARK_MASTER_WEBUI}:8080"
+      - "${SPARK_MASTER_PORT}:7077"
+    command: >
+      /opt/spark/bin/spark-class org.apache.spark.deploy.master.Master 
+      --ip spark-master 
+      --port ${SPARK_MASTER_PORT} 
+      --webui-port 8080
+    environment:
+      - SPARK_MODE=master
+      - SPARK_RPC_AUTHENTICATION_ENABLED=no
+      - SPARK_RPC_ENCRYPTION_ENABLED=no
+      - SPARK_SSL_ENABLED=false
+      - SPARK_HISTORY_OPTS=-Dspark.history.fs.logDirectory=s3a://${BUCKET_NAME}/spark-events
+      - AWS_REGION=${AWS_REGION}
+      - AWS_ACCESS_KEY_ID=${MINIO_ROOT_USER}
+      - AWS_SECRET_ACCESS_KEY=${MINIO_ROOT_PASSWORD}
+    volumes:
+      - ./spark-jobs:/opt/spark/jobs
+      - ./spark-config:/opt/spark/conf
+    networks:
+      - pipelinenet
+    depends_on:
+      hive-metastore:
+        condition: service_healthy
+
+  spark-worker:
+    image: ${SPARK_IMAGE}
+    build:
+      context: .
+      dockerfile: spark.Dockerfile
+    restart: unless-stopped
+    container_name: spark-worker
+    command: >
+      /opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker 
+      spark://spark-master:${SPARK_MASTER_PORT} 
+      --webui-port 8081
+    environment:
+      - SPARK_MODE=worker
+      - SPARK_MASTER_URL=spark://spark-master:${SPARK_MASTER_PORT}
+      - SPARK_WORKER_MEMORY=2G
+      - SPARK_WORKER_CORES=2
+      - SPARK_RPC_AUTHENTICATION_ENABLED=no
+      - SPARK_RPC_ENCRYPTION_ENABLED=no
+      - SPARK_LOCAL_STORAGE_ENCRYPTION_ENABLED=no
+      - SPARK_SSL_ENABLED=false
+      - AWS_REGION=${AWS_REGION}
+      - AWS_ACCESS_KEY_ID=${MINIO_ROOT_USER}
+      - AWS_SECRET_ACCESS_KEY=${MINIO_ROOT_PASSWORD}
+    volumes:
+      - ./spark-jobs:/opt/spark/jobs
+      - ./spark-config:/opt/spark/conf
+    networks:
+      - pipelinenet
+    depends_on:
+      - spark-master
+
+  # --- ORCHESTRATION ---
+  dagster-webserver:
+    build:
+      context: ./orchestrator
+      dockerfile: Dockerfile
+    container_name: dagster-webserver
+    restart: unless-stopped
+    ports:
+      - "${DAGSTER_PORT}:3000"
+    environment:
+      - DAGSTER_POSTGRES_USER=${LAKEHOUSE_DB_USER}
+      - DAGSTER_POSTGRES_PASSWORD=${LAKEHOUSE_DB_PASSWORD}
+      - DAGSTER_POSTGRES_DB=${LAKEHOUSE_DB_NAME}
+      - DAGSTER_CURRENT_IMAGE=${DAGSTER_IMAGE}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./orchestrator/dagster_resources:/opt/dagster/app/dagster_resources
+      - ./spark-jobs:/opt/spark-jobs
+      - ./hive-config/hive-site.xml:/opt/hive/conf/hive-site.xml
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - pipelinenet
+    command: dagster-webserver -h 0.0.0.0 -p 3000 -w workspace.yaml
+
+  dagster-daemon:
+    build:
+      context: ./orchestrator
+      dockerfile: Dockerfile
+    container_name: dagster-daemon
+    restart: unless-stopped
+    environment:
+      - DAGSTER_POSTGRES_USER=${LAKEHOUSE_DB_USER}
+      - DAGSTER_POSTGRES_PASSWORD=${LAKEHOUSE_DB_PASSWORD}
+      - DAGSTER_POSTGRES_DB=${LAKEHOUSE_DB_NAME}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./orchestrator/dagster_resources:/opt/dagster/app/dagster_resources
+      - ./spark-jobs:/opt/spark-jobs
+      - ./hive-config/hive-site.xml:/opt/hive/conf/hive-site.xml
+    depends_on:
+      postgres:
+        condition: service_healthy
+      dagster-webserver:
+        condition: service_started
+    networks:
+      - pipelinenet
+    command: dagster-daemon run
+
+  # --- MONITORING STACK ---
+  prometheus:
+    image: prom/prometheus:v2.51.2
+    container_name: prometheus
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+    ports:
+      - "9091:9090"
+    networks:
+      - pipelinenet
+
+  grafana:
+    image: grafana/grafana:10.4.3
+    container_name: grafana
+    restart: unless-stopped
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana_data:/var/lib/grafana
+    networks:
+      - pipelinenet
+    depends_on:
+      - prometheus
+
+  kafka-exporter:
+    image: danielqsj/kafka-exporter:v1.7.0
+    container_name: kafka-exporter
+    restart: unless-stopped
+    command: --kafka.server=broker-1:9092 --kafka.server=broker-2:9092 --kafka.server=broker-3:9092
+    ports:
+      - "9308:9308"
+    networks:
+      - pipelinenet
+    depends_on:
+      - broker-1
+      - broker-2
+
+
+networks:
+  pipelinenet:
+    driver: bridge
+    name: pipelinenet
+
+volumes:
+  kafka_controller_data:
+  kafka_broker_1_data:
+  kafka_broker_2_data:
+  kafka_broker_3_data:
+  minio_data:
+  postgres_data:
+  iot_context_data:
+  clickhouse_data:
+  superset_db_data:
+  grafana_data:
+  superset_home:
