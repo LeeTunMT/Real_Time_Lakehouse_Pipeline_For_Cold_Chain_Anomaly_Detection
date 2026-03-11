@@ -3,24 +3,24 @@ global:
   evaluation_interval: 5s
 
 scrape_configs:
-  # 1. Giám sát chính Prometheus
+  # 1. Main monitoring Prometheus
   - job_name: 'prometheus'
     static_configs:
       - targets: ['localhost:9090']
 
-  # 2. Giám sát Kafka Cluster (Thông qua Kafka Exporter)
+  # 2. Monitoring Kafka Cluster (Through Kafka Exporter)
   - job_name: 'kafka'
     static_configs:
       - targets: ['kafka-exporter:9308']
 
-  # 3. Giám sát Flink Cluster (JobManager & TaskManager)
-  # Flink metrics được expose tại port 9249 do cấu hình trong docker-compose
+  # 3. Monitoring Flink Cluster (JobManager & TaskManager)
+  # Flink metrics had been exposed at port 9249
   - job_name: 'flink'
     static_configs:
       - targets: ['flink-jobmanager:9249', 'flink-taskmanager:9249']
     metrics_path: /
 
-  # 4. Giám sát MinIO
+  # 4. Monitoring MinIO
   - job_name: 'minio'
     metrics_path: /minio/v2/metrics/cluster
     scheme: http
