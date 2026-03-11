@@ -7,9 +7,8 @@ SPARK_MASTER_JOB_PATH_2 = "/opt/spark/jobs/job2.py"
 
 def run_spark_submit(script_path, task_name, context):
     """
-    Wrapper chạy Spark Submit, bắt log để lấy record_count.
-    Returns:
-        int: Số lượng record xử lý (nếu bắt được), mặc định là 0.
+    Wrapper run Spark Submit, return record_count.
+
     """
     cmd = [
         "docker", "exec", "-i", "spark-master",
@@ -34,11 +33,11 @@ def run_spark_submit(script_path, task_name, context):
         cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
     )
     
-    # Đọc log realtime và bắt metric
+    # Initialize variables to capture metric and full stdout for logging
     captured_count = 0
     full_stdout = []
     
-    # Loop qua từng dòng log để tìm metric
+    # Read stdout line by line to capture the metric in real-time
     while True:
         line = process.stdout.readline()
         if not line and process.poll() is not None:
@@ -74,7 +73,7 @@ def telemetry_enriched(context: AssetExecutionContext):
     return MaterializeResult(
         metadata={
             "table": "telemetry_enriched",
-            "record_count": MetadataValue.int(count), # Hiển thị số đẹp trên UI
+            "record_count": MetadataValue.int(count),
             "pipeline_layer": "Silver"
         }
     )
